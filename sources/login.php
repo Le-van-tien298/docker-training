@@ -1,5 +1,4 @@
 <?php
-// Start the session
 require_once __DIR__ . '/configs/redis.php';
 require_once __DIR__ . '/sessions/SessionHandlerRedis.php';
 require_once __DIR__ . '/helpers/Csrf.php';
@@ -11,31 +10,37 @@ session_start();
 require_once 'models/UserModel.php';
 $userModel = new UserModel();
 
+// Helper chống XSS
+function safe($value)
+{
+    return htmlspecialchars($value ?? '', ENT_QUOTES, 'UTF-8');
+}
+
+$usernameInput = '';
 
 if (!empty($_POST['submit'])) {
-    // Kiểm tra CSRF
+    // ✅ Giữ nguyên kiểm tra CSRF
     if (!Csrf::verifyToken($_POST['csrf_token'] ?? '')) {
         $_SESSION['message'] = "Invalid CSRF token, please try again.";
         header("Location: login.php");
         exit;
     }
-    $users = [
-        'username' => $_POST['username'],
-        'password' => $_POST['password']
-    ];
-    $user = NULL;
-    if ($user = $userModel->auth($users['username'], $users['password'])) {
-        //Login successful
-        $_SESSION['id'] = $user[0]['id'];
 
+    // ✅ Chống XSS: lọc dữ liệu đầu vào
+    $usernameInput = trim(strip_tags($_POST['username'] ?? ''));
+    $passwordInput = $_POST['password'] ?? '';
+
+    $user = $userModel->auth($usernameInput, $passwordInput);
+
+    if ($user) {
+        $_SESSION['id'] = $user[0]['id'];
         $_SESSION['message'] = 'Login successful';
         header('location: list_users.php');
+        exit;
     } else {
-        //Login failed
         $_SESSION['message'] = 'Login failed';
     }
 }
-
 ?>
 <!DOCTYPE html>
 <html>
@@ -53,23 +58,26 @@ if (!empty($_POST['submit'])) {
             <div class="panel panel-info">
                 <div class="panel-heading">
                     <div class="panel-title">Login</div>
-                    <div style="float:right; font-size: 80%; position: relative; top:-10px"><a href="#">Forgot password?</a></div>
+                    <div style="float:right; font-size: 80%; position: relative; top:-10px">
+                        <a href="#">Forgot password?</a>
+                    </div>
                 </div>
 
                 <div style="padding-top:30px" class="panel-body">
                     <form method="post" class="form-horizontal" role="form">
-                        <?php echo Csrf::inputField(); ?>
+                        <?= Csrf::inputField(); ?>
+
                         <?php if (!empty($_SESSION['message'])): ?>
                             <div class="alert alert-danger">
-                                <?php
-                                echo htmlspecialchars($_SESSION['message']);
-                                unset($_SESSION['message']);
-                                ?>
+                                <?= safe($_SESSION['message']) ?>
+                                <?php unset($_SESSION['message']); ?>
                             </div>
                         <?php endif; ?>
+
                         <div class="margin-bottom-25 input-group">
                             <span class="input-group-addon"><i class="glyphicon glyphicon-user"></i></span>
-                            <input id="login-username" type="text" class="form-control" name="username" value="" placeholder="username or email">
+                            <input id="login-username" type="text" class="form-control" name="username"
+                                value="<?= safe($usernameInput) ?>" placeholder="username or email">
                         </div>
 
                         <div class="margin-bottom-25 input-group">
@@ -81,8 +89,8 @@ if (!empty($_POST['submit'])) {
                             <input type="checkbox" tabindex="3" class="" name="remember" id="remember">
                             <label for="remember"> Remember Me</label>
                         </div>
+
                         <div class="margin-bottom-25 input-group">
-                            <!-- Button -->
                             <div class="col-sm-12 controls">
                                 <button type="submit" name="submit" value="submit" class="btn btn-primary">Submit</button>
                                 <a id="btn-fblogin" href="#" class="btn btn-primary">Login with Facebook</a>
@@ -92,9 +100,7 @@ if (!empty($_POST['submit'])) {
                         <div class="form-group">
                             <div class="col-md-12 control">
                                 Don't have an account!
-                                <a href="form_user.php">
-                                    Sign Up Here
-                                </a>
+                                <a href="form_user.php">Sign Up Here</a>
                             </div>
                         </div>
 

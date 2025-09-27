@@ -1,10 +1,12 @@
 <?php
 require_once 'configs/database.php';
 
-abstract class BaseModel {
+abstract class BaseModel
+{
     protected static $_connection;
 
-    public function __construct() {
+    public function __construct()
+    {
         if (!isset(self::$_connection)) {
             self::$_connection = mysqli_connect(
                 DB_HOST,
@@ -20,31 +22,52 @@ abstract class BaseModel {
         }
     }
 
-    protected function query($sql) {
-        return self::$_connection->query($sql);
+    // ✅ Truy vấn an toàn, tránh lỗi "Commands out of sync"
+    protected function query($sql)
+    {
+        // Nếu có kết quả trước đó chưa xử lý, giải phóng
+        while (self::$_connection->more_results()) {
+            self::$_connection->next_result();
+        }
+
+        $result = self::$_connection->query($sql);
+
+        if ($result === false) {
+            throw new Exception("Query failed: " . self::$_connection->error);
+        }
+
+        return $result;
     }
 
-    protected function select($sql) {
+    // ✅ Truy vấn SELECT, trả về mảng kết quả
+    protected function select($sql)
+    {
         $result = $this->query($sql);
         $rows = [];
-        if ($result) {
-            while ($row = $result->fetch_assoc()) {
-                $rows[] = $row;
-            }
+
+        while ($row = $result->fetch_assoc()) {
+            $rows[] = $row;
         }
+
+        $result->free(); // ✅ Giải phóng kết quả sau khi dùng
         return $rows;
     }
 
-    protected function delete($sql) {
+    // ✅ Truy vấn DELETE
+    protected function delete($sql)
+    {
         return $this->query($sql);
     }
 
-    
-    protected function update($sql) {
+    // ✅ Truy vấn UPDATE
+    protected function update($sql)
+    {
         return $this->query($sql);
     }
 
-    protected function insert($sql) {
+    // ✅ Truy vấn INSERT
+    protected function insert($sql)
+    {
         return $this->query($sql);
     }
 }

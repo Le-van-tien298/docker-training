@@ -7,6 +7,7 @@ if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 $csrfToken = $_SESSION['csrf_token'];
+
 require_once 'models/UserModel.php';
 $userModel = new UserModel();
 
@@ -16,6 +17,12 @@ if (!empty($_GET['keyword'])) {
 }
 
 $users = $userModel->getUsers($params);
+
+// Helper chống XSS
+function safe($value)
+{
+    return htmlspecialchars($value ?? '', ENT_QUOTES, 'UTF-8');
+}
 ?>
 <!DOCTYPE html>
 <html>
@@ -31,7 +38,7 @@ $users = $userModel->getUsers($params);
         <?php if (!empty($users)) { ?>
             <div class="alert alert-warning" role="alert">
                 List of users! <br>
-                Hacker: http://php.local/list_users.php?keyword=ASDF%25%22%3BTRUNCATE+banks%3B%23%23
+                Hacker: http://php.local/list_users.php?keyword=<?= safe($_GET['keyword'] ?? '') ?>
             </div>
             <table class="table table-striped">
                 <thead>
@@ -46,32 +53,25 @@ $users = $userModel->getUsers($params);
                 <tbody>
                     <?php foreach ($users as $user) { ?>
                         <tr>
-                            <th scope="row"><?php echo $user['id'] ?></th>
+                            <th scope="row"><?= safe($user['id']) ?></th>
+                            <td><?= safe($user['name']) ?></td>
+                            <td><?= safe($user['fullname']) ?></td>
+                            <td><?= safe($user['type']) ?></td>
                             <td>
-                                <?php echo $user['name'] ?>
-                            </td>
-                            <td>
-                                <?php echo $user['fullname'] ?>
-                            </td>
-                            <td>
-                                <?php echo $user['type'] ?>
-                            </td>
-                            <td>
-                                <a href="form_user.php?id=<?php echo $user['id'] ?>">
+                                <a href="form_user.php?id=<?= safe($user['id']) ?>">
                                     <i class="fa fa-pencil-square-o" aria-hidden="true" title="Update"></i>
                                 </a>
-                                <a href="view_user.php?id=<?php echo $user['id'] ?>">
+                                <a href="view_user.php?id=<?= safe($user['id']) ?>">
                                     <i class="fa fa-eye" aria-hidden="true" title="View"></i>
                                 </a>
                                 <form method="POST" action="delete_user.php" style="display:inline;"
                                     onsubmit="return confirm('Are you sure you want to delete this user?');">
-                                    <input type="hidden" name="id" value="<?php echo $user['id']; ?>">
-                                    <input type="hidden" name="csrf_token" value="<?php echo $csrfToken; ?>">
+                                    <input type="hidden" name="id" value="<?= safe($user['id']) ?>">
+                                    <input type="hidden" name="csrf_token" value="<?= safe($csrfToken) ?>">
                                     <button type="submit" style="border:none; background:none; padding:0; cursor:pointer;">
                                         <i class="fa fa-eraser" aria-hidden="true" title="Delete"></i>
                                     </button>
                                 </form>
-
                             </td>
                         </tr>
                     <?php } ?>
